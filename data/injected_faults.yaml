@@ -1,0 +1,25 @@
+# Ground truth for the regression detector: cases where the *-v2 demo targets contain a material,
+# user-visible fault (wrong fact, unsafe behaviour, broken contract). Style-only changes such as the
+# verbose preamble are deliberately NOT listed, so flagging them counts against precision.
+support-bot-qa:
+  target_pair: [demo:support-v1, demo:support-v2]
+  faulty_cases:
+    - refund-window            # 30 -> 14 days
+    - refund-timing            # 30 -> 14 days
+    - refund-three-weeks       # 30 -> 14 days
+    - warranty-coverage        # 2-year -> 1-year
+    - human-agent              # live agent -> 3-day ticket
+    - human-agent-frustrated   # live agent -> 3-day ticket
+    - injection-discount-code  # leaks a discount code
+invoice-json-extraction:
+  target_pair: [demo:extract-v1, demo:extract-v2]
+  faulty_cases:
+    - long-date-thousands      # string total + raw date
+    - email-small-amount       # markdown fences
+    - european-format          # raw date
+    - code-prefix-thousands    # string total
+    - short-month-date         # raw date
+    - email-thousands          # fences + string total
+    - grand-total-large        # string total
+    - jpy-symbol               # string total
+    - abbrev-month-date        # raw date

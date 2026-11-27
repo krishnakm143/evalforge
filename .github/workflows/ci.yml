@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: pytest -q
+      - name: Dogfood - extraction suite gate
+        run: evalforge run data/suites/json_extraction.yaml --no-cache --markdown "$GITHUB_STEP_SUMMARY"
+      - name: Dogfood - regression demo must be caught
+        run: |
+          evalforge run data/suites/support_bot.yaml -t demo:support-v2 --no-cache -q --json v2.json || true
+          if evalforge compare data/baselines/support_bot.json v2.json -q; then
+            echo "expected the v2 regression to fail the gate"; exit 1
+          fi

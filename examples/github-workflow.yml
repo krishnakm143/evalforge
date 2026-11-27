@@ -1,0 +1,21 @@
+# Copy to .github/workflows/llm-regression.yml in the repository that owns your LLM app.
+name: LLM regression gate
+on:
+  pull_request:
+    paths: ["prompts/**", "src/**", "evals/**"]
+
+jobs:
+  evalforge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: krishnakm143/evalforge@main
+        with:
+          suite: evals/support_bot.yaml
+          target: myapp.bot:answer            # or an http(s):// endpoint started earlier in the job
+          baseline: evals/baselines/support_bot.json
+          threshold: "0.2"
+          max-regressions: "0"
+          extra-requirements: "-e ."
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # optional: enables the Claude judge

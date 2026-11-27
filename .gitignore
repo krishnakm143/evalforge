@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.env
+.evalforge_cache/
+.evalforge_runs/
+out/
+*.db
+*.sqlite3

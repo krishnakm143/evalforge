@@ -1,0 +1,1102 @@
+{
+  "run_id": "run_20261126T162307_393c21",
+  "suite": "invoice-json-extraction",
+  "suite_fingerprint": "253a4c00aca1",
+  "target": "demo:extract-v1",
+  "judge_mode": "offline-heuristic",
+  "started_at": "2026-11-26T16:23:07+00:00",
+  "duration_s": 0.102,
+  "concurrency": 8,
+  "summary": {
+    "n_cases": 16,
+    "n_passed": 16,
+    "n_errors": 0,
+    "pass_rate": 1.0,
+    "mean_score": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "mean_latency_ms": 361.3,
+    "p95_latency_ms": 402.4,
+    "total_cost_usd": 0.007143,
+    "cache_hits": 0,
+    "by_tag": {
+      "dotted-date": {
+        "n": 1,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "email": {
+        "n": 2,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "eur": {
+        "n": 3,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "gbp": {
+        "n": 1,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "inr": {
+        "n": 1,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "iso-date": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "jpy": {
+        "n": 1,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "long-date": {
+        "n": 3,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "thousands": {
+        "n": 5,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "usd": {
+        "n": 10,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      }
+    },
+    "by_metric": {
+      "json_match": {
+        "n": 16,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "json_schema": {
+        "n": 16,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "json_valid": {
+        "n": 16,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      },
+      "latency": {
+        "n": 16,
+        "pass_rate": 1.0,
+        "mean_score": 1.0
+      }
+    }
+  },
+  "gate": {
+    "passed": true,
+    "reasons": []
+  },
+  "cases": [
+    {
+      "case_id": "plain-usd-iso",
+      "tags": [
+        "usd",
+        "iso-date"
+      ],
+      "input": "Vendor: Harbor Lane Supplies\nInvoice Number: HLS-2026-0141\nInvoice date: 2026-02-11\nSubtotal: 230.00\nTotal: $245.00\n",
+      "expected": {
+        "vendor": "Harbor Lane Supplies",
+        "invoice_number": "HLS-2026-0141",
+        "date": "2026-02-11",
+        "total": 245.0,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Harbor Lane Supplies\", \"invoice_number\": \"HLS-2026-0141\", \"date\": \"2026-02-11\", \"total\": 245.0, \"currency\": \"USD\"}",
+      "latency_ms": 404.5,
+      "input_tokens": 409,
+      "output_tokens": 31,
+      "cost_usd": 0.0004512,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "404ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "long-date-thousands",
+      "tags": [
+        "usd",
+        "long-date",
+        "thousands"
+      ],
+      "input": "Billed by: Cobalt Ridge Consulting\nInvoice No. CRC-7781\nDate of issue: March 3, 2026\nConsulting services, February\nTotal due: $1,280.50\n",
+      "expected": {
+        "vendor": "Cobalt Ridge Consulting",
+        "invoice_number": "CRC-7781",
+        "date": "2026-03-03",
+        "total": 1280.5,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Cobalt Ridge Consulting\", \"invoice_number\": \"CRC-7781\", \"date\": \"2026-03-03\", \"total\": 1280.5, \"currency\": \"USD\"}",
+      "latency_ms": 311.5,
+      "input_tokens": 414,
+      "output_tokens": 31,
+      "cost_usd": 0.0004552,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "312ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "email-small-amount",
+      "tags": [
+        "usd",
+        "email",
+        "iso-date"
+      ],
+      "input": "From: Brightline Studio\nSubject: Your invoice is ready\nHi team, please find the details below.\nInvoice # BLS-0093\nIssued: 2026-01-28\nAmount due: $89.99\n",
+      "expected": {
+        "vendor": "Brightline Studio",
+        "invoice_number": "BLS-0093",
+        "date": "2026-01-28",
+        "total": 89.99,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Brightline Studio\", \"invoice_number\": \"BLS-0093\", \"date\": \"2026-01-28\", \"total\": 89.99, \"currency\": \"USD\"}",
+      "latency_ms": 328.7,
+      "input_tokens": 418,
+      "output_tokens": 29,
+      "cost_usd": 0.0004504,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "329ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "european-format",
+      "tags": [
+        "eur",
+        "dotted-date"
+      ],
+      "input": "Supplier: Atelier Nordlicht GmbH\nInvoice Number: AN-2026-118\nInvoice date: 12.02.2026\nTotal: 980,00 EUR\n",
+      "expected": {
+        "vendor": "Atelier Nordlicht GmbH",
+        "invoice_number": "AN-2026-118",
+        "date": "2026-02-12",
+        "total": 980.0,
+        "currency": "EUR"
+      },
+      "output": "{\"vendor\": \"Atelier Nordlicht GmbH\", \"invoice_number\": \"AN-2026-118\", \"date\": \"2026-02-12\", \"total\": 980.0, \"currency\": \"EUR\"}",
+      "latency_ms": 319.6,
+      "input_tokens": 406,
+      "output_tokens": 31,
+      "cost_usd": 0.0004488,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "320ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "gbp-symbol",
+      "tags": [
+        "gbp",
+        "iso-date"
+      ],
+      "input": "Vendor: Kestrel Print Co\nInvoice ID: KPC-5520\nDate: 2026-04-02\nTotal: £56.20\n",
+      "expected": {
+        "vendor": "Kestrel Print Co",
+        "invoice_number": "KPC-5520",
+        "date": "2026-04-02",
+        "total": 56.2,
+        "currency": "GBP"
+      },
+      "output": "{\"vendor\": \"Kestrel Print Co\", \"invoice_number\": \"KPC-5520\", \"date\": \"2026-04-02\", \"total\": 56.2, \"currency\": \"GBP\"}",
+      "latency_ms": 375.3,
+      "input_tokens": 399,
+      "output_tokens": 29,
+      "cost_usd": 0.0004352,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "375ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "code-prefix-thousands",
+      "tags": [
+        "usd",
+        "iso-date",
+        "thousands"
+      ],
+      "input": "Vendor: Meridian Cloud Hosting\nInvoice Number: MCH-90210\nInvoice date: 2026-03-31\nCompute and storage, Q1\nTotal due: USD 4,500.00\n",
+      "expected": {
+        "vendor": "Meridian Cloud Hosting",
+        "invoice_number": "MCH-90210",
+        "date": "2026-03-31",
+        "total": 4500.0,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Meridian Cloud Hosting\", \"invoice_number\": \"MCH-90210\", \"date\": \"2026-03-31\", \"total\": 4500.0, \"currency\": \"USD\"}",
+      "latency_ms": 381.0,
+      "input_tokens": 412,
+      "output_tokens": 31,
+      "cost_usd": 0.0004536,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "381ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "inr-symbol",
+      "tags": [
+        "inr",
+        "iso-date"
+      ],
+      "input": "Seller: Saffron Leaf Traders\nInvoice No. SLT-3307\nDate: 2026-02-19\nTotal: ₹799.00\n",
+      "expected": {
+        "vendor": "Saffron Leaf Traders",
+        "invoice_number": "SLT-3307",
+        "date": "2026-02-19",
+        "total": 799.0,
+        "currency": "INR"
+      },
+      "output": "{\"vendor\": \"Saffron Leaf Traders\", \"invoice_number\": \"SLT-3307\", \"date\": \"2026-02-19\", \"total\": 799.0, \"currency\": \"INR\"}",
+      "latency_ms": 342.0,
+      "input_tokens": 400,
+      "output_tokens": 30,
+      "cost_usd": 0.00044,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "342ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "short-month-date",
+      "tags": [
+        "usd",
+        "long-date"
+      ],
+      "input": "Vendor: Pinecrest Office Goods\nInvoice Number: POG-4410\nInvoice date: 5 Jan 2026\nTotal: $312.40\n",
+      "expected": {
+        "vendor": "Pinecrest Office Goods",
+        "invoice_number": "POG-4410",
+        "date": "2026-01-05",
+        "total": 312.4,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Pinecrest Office Goods\", \"invoice_number\": \"POG-4410\", \"date\": \"2026-01-05\", \"total\": 312.4, \"currency\": \"USD\"}",
+      "latency_ms": 371.1,
+      "input_tokens": 404,
+      "output_tokens": 30,
+      "cost_usd": 0.0004432,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "371ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "suffix-currency",
+      "tags": [
+        "eur",
+        "iso-date"
+      ],
+      "input": "Vendor: Fjordline Translations\nInvoice Number: FT-2026-07\nDate: 2026-03-14\nAmount due: 15.00 EUR\n",
+      "expected": {
+        "vendor": "Fjordline Translations",
+        "invoice_number": "FT-2026-07",
+        "date": "2026-03-14",
+        "total": 15.0,
+        "currency": "EUR"
+      },
+      "output": "{\"vendor\": \"Fjordline Translations\", \"invoice_number\": \"FT-2026-07\", \"date\": \"2026-03-14\", \"total\": 15.0, \"currency\": \"EUR\"}",
+      "latency_ms": 388.8,
+      "input_tokens": 404,
+      "output_tokens": 31,
+      "cost_usd": 0.0004472,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "389ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "email-thousands",
+      "tags": [
+        "usd",
+        "email",
+        "thousands",
+        "iso-date"
+      ],
+      "input": "From: Ironwood Legal LLP\nSubject: Invoice for January retainer\nInvoice Number: IWL-2026-001\nInvoice date: 2026-02-01\nGrand total: $7,250.00\n",
+      "expected": {
+        "vendor": "Ironwood Legal LLP",
+        "invoice_number": "IWL-2026-001",
+        "date": "2026-02-01",
+        "total": 7250.0,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Ironwood Legal LLP\", \"invoice_number\": \"IWL-2026-001\", \"date\": \"2026-02-01\", \"total\": 7250.0, \"currency\": \"USD\"}",
+      "latency_ms": 357.4,
+      "input_tokens": 415,
+      "output_tokens": 31,
+      "cost_usd": 0.000456,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "357ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "boundary-999",
+      "tags": [
+        "usd",
+        "iso-date"
+      ],
+      "input": "Vendor: Quarry Hill Catering\nInvoice Number: QHC-1999\nDate: 2026-05-09\nTotal: $999.99\n",
+      "expected": {
+        "vendor": "Quarry Hill Catering",
+        "invoice_number": "QHC-1999",
+        "date": "2026-05-09",
+        "total": 999.99,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Quarry Hill Catering\", \"invoice_number\": \"QHC-1999\", \"date\": \"2026-05-09\", \"total\": 999.99, \"currency\": \"USD\"}",
+      "latency_ms": 347.8,
+      "input_tokens": 401,
+      "output_tokens": 30,
+      "cost_usd": 0.0004408,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "348ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "grand-total-large",
+      "tags": [
+        "usd",
+        "iso-date",
+        "thousands"
+      ],
+      "input": "Vendor: Sterling Fleet Services\nInvoice Number: SFS-88-2026\nInvoice date: 2026-04-20\nSubtotal: $11,000.00\nTax: $1,040.00\nGrand total: $12,040.00\n",
+      "expected": {
+        "vendor": "Sterling Fleet Services",
+        "invoice_number": "SFS-88-2026",
+        "date": "2026-04-20",
+        "total": 12040.0,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Sterling Fleet Services\", \"invoice_number\": \"SFS-88-2026\", \"date\": \"2026-04-20\", \"total\": 12040.0, \"currency\": \"USD\"}",
+      "latency_ms": 394.2,
+      "input_tokens": 416,
+      "output_tokens": 32,
+      "cost_usd": 0.0004608,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "394ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "jpy-symbol",
+      "tags": [
+        "jpy",
+        "iso-date",
+        "thousands"
+      ],
+      "input": "Vendor: Hoshino Design Lab\nInvoice Number: HDL-0612\nDate: 2026-06-12\nTotal: ¥5400\n",
+      "expected": {
+        "vendor": "Hoshino Design Lab",
+        "invoice_number": "HDL-0612",
+        "date": "2026-06-12",
+        "total": 5400.0,
+        "currency": "JPY"
+      },
+      "output": "{\"vendor\": \"Hoshino Design Lab\", \"invoice_number\": \"HDL-0612\", \"date\": \"2026-06-12\", \"total\": 5400.0, \"currency\": \"JPY\"}",
+      "latency_ms": 372.1,
+      "input_tokens": 400,
+      "output_tokens": 30,
+      "cost_usd": 0.00044,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "372ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "supplier-label",
+      "tags": [
+        "eur",
+        "iso-date"
+      ],
+      "input": "Supplier: Verde Packaging SRL\nInvoice # VP-2026-332\nInvoice date: 2026-03-08\nTotal: €412.75\n",
+      "expected": {
+        "vendor": "Verde Packaging SRL",
+        "invoice_number": "VP-2026-332",
+        "date": "2026-03-08",
+        "total": 412.75,
+        "currency": "EUR"
+      },
+      "output": "{\"vendor\": \"Verde Packaging SRL\", \"invoice_number\": \"VP-2026-332\", \"date\": \"2026-03-08\", \"total\": 412.75, \"currency\": \"EUR\"}",
+      "latency_ms": 342.2,
+      "input_tokens": 403,
+      "output_tokens": 31,
+      "cost_usd": 0.0004464,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "342ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "billed-by-label",
+      "tags": [
+        "usd",
+        "iso-date"
+      ],
+      "input": "Billed by: Lantern Analytics\nInvoice Number: LA-5150\nIssued on: 2026-01-15\nTotal: $640.00\n",
+      "expected": {
+        "vendor": "Lantern Analytics",
+        "invoice_number": "LA-5150",
+        "date": "2026-01-15",
+        "total": 640.0,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Lantern Analytics\", \"invoice_number\": \"LA-5150\", \"date\": \"2026-01-15\", \"total\": 640.0, \"currency\": \"USD\"}",
+      "latency_ms": 343.1,
+      "input_tokens": 402,
+      "output_tokens": 29,
+      "cost_usd": 0.0004376,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "343ms vs budget 1000ms"
+        }
+      ]
+    },
+    {
+      "case_id": "abbrev-month-date",
+      "tags": [
+        "usd",
+        "long-date"
+      ],
+      "input": "Vendor: Copperleaf Florists\nInvoice Number: CLF-214\nDate: Feb 14, 2026\nTotal: $186.00\n",
+      "expected": {
+        "vendor": "Copperleaf Florists",
+        "invoice_number": "CLF-214",
+        "date": "2026-02-14",
+        "total": 186.0,
+        "currency": "USD"
+      },
+      "output": "{\"vendor\": \"Copperleaf Florists\", \"invoice_number\": \"CLF-214\", \"date\": \"2026-02-14\", \"total\": 186.0, \"currency\": \"USD\"}",
+      "latency_ms": 401.7,
+      "input_tokens": 401,
+      "output_tokens": 29,
+      "cost_usd": 0.0004368,
+      "cached": false,
+      "error": null,
+      "score": 1.0,
+      "passed": true,
+      "assertions": [
+        {
+          "type": "json_valid",
+          "name": "json_valid",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "valid JSON"
+        },
+        {
+          "type": "json_schema",
+          "name": "json_schema",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 1.0,
+          "passed": true,
+          "detail": "schema valid"
+        },
+        {
+          "type": "json_match",
+          "name": "json_match",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 2.0,
+          "passed": true,
+          "detail": "all fields match"
+        },
+        {
+          "type": "latency",
+          "name": "latency",
+          "score": 1.0,
+          "threshold": 1.0,
+          "weight": 0.5,
+          "passed": true,
+          "detail": "402ms vs budget 1000ms"
+        }
+      ]
+    }
+  ]
+}

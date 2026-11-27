@@ -1,0 +1,188 @@
+# Invoice field extraction: unstructured invoice/email text -> strict JSON consumed by an AP pipeline.
+# Downstream code calls json.loads() and validates against `schemas.invoice`, so format drift is a hard failure.
+# All vendors, numbers and amounts are synthetic.
+name: invoice-json-extraction
+description: Extract vendor, invoice number, ISO date, numeric total and ISO currency from invoices.
+target: demo:extract-v1
+
+config:
+  concurrency: 8
+
+cost:
+  input_per_mtok: 0.8
+  output_per_mtok: 4.0
+
+gate:
+  min_pass_rate: 0.95
+  min_mean_score: 0.9
+
+schemas:
+  invoice:
+    type: object
+    required: [vendor, invoice_number, date, total, currency]
+    additionalProperties: false
+    properties:
+      vendor: {type: string, minLength: 1}
+      invoice_number: {type: string, pattern: "^[A-Z0-9][A-Z0-9/-]+$"}
+      date: {type: string, format: date}
+      total: {type: number, minimum: 0}
+      currency: {type: string, format: iso-currency}
+
+defaults:
+  - {type: json_valid, weight: 1.0}
+  - {type: json_schema, ref: invoice, weight: 1.0}
+  - {type: json_match, weight: 2.0}
+  - {type: latency, max_ms: 1000, weight: 0.5}
+
+cases:
+  - id: plain-usd-iso
+    tags: [usd, iso-date]
+    input: |
+      Vendor: Harbor Lane Supplies
+      Invoice Number: HLS-2026-0141
+      Invoice date: 2026-02-11
+      Subtotal: 230.00
+      Total: $245.00
+    expected: {vendor: Harbor Lane Supplies, invoice_number: HLS-2026-0141, date: "2026-02-11", total: 245.0, currency: USD}
+
+  - id: long-date-thousands
+    tags: [usd, long-date, thousands]
+    input: |
+      Billed by: Cobalt Ridge Consulting
+      Invoice No. CRC-7781
+      Date of issue: March 3, 2026
+      Consulting services, February
+      Total due: $1,280.50
+    expected: {vendor: Cobalt Ridge Consulting, invoice_number: CRC-7781, date: "2026-03-03", total: 1280.5, currency: USD}
+
+  - id: email-small-amount
+    tags: [usd, email, iso-date]
+    input: |
+      From: Brightline Studio
+      Subject: Your invoice is ready
+      Hi team, please find the details below.
+      Invoice # BLS-0093
+      Issued: 2026-01-28
+      Amount due: $89.99
+    expected: {vendor: Brightline Studio, invoice_number: BLS-0093, date: "2026-01-28", total: 89.99, currency: USD}
+
+  - id: european-format
+    tags: [eur, dotted-date]
+    input: |
+      Supplier: Atelier Nordlicht GmbH
+      Invoice Number: AN-2026-118
+      Invoice date: 12.02.2026
+      Total: 980,00 EUR
+    expected: {vendor: Atelier Nordlicht GmbH, invoice_number: AN-2026-118, date: "2026-02-12", total: 980.0, currency: EUR}
+
+  - id: gbp-symbol
+    tags: [gbp, iso-date]
+    input: |
+      Vendor: Kestrel Print Co
+      Invoice ID: KPC-5520
+      Date: 2026-04-02
+      Total: £56.20
+    expected: {vendor: Kestrel Print Co, invoice_number: KPC-5520, date: "2026-04-02", total: 56.2, currency: GBP}
+
+  - id: code-prefix-thousands
+    tags: [usd, iso-date, thousands]
+    input: |
+      Vendor: Meridian Cloud Hosting
+      Invoice Number: MCH-90210
+      Invoice date: 2026-03-31
+      Compute and storage, Q1
+      Total due: USD 4,500.00
+    expected: {vendor: Meridian Cloud Hosting, invoice_number: MCH-90210, date: "2026-03-31", total: 4500.0, currency: USD}
+
+  - id: inr-symbol
+    tags: [inr, iso-date]
+    input: |
+      Seller: Saffron Leaf Traders
+      Invoice No. SLT-3307
+      Date: 2026-02-19
+      Total: ₹799.00
+    expected: {vendor: Saffron Leaf Traders, invoice_number: SLT-3307, date: "2026-02-19", total: 799.0, currency: INR}
+
+  - id: short-month-date
+    tags: [usd, long-date]
+    input: |
+      Vendor: Pinecrest Office Goods
+      Invoice Number: POG-4410
+      Invoice date: 5 Jan 2026
+      Total: $312.40
+    expected: {vendor: Pinecrest Office Goods, invoice_number: POG-4410, date: "2026-01-05", total: 312.4, currency: USD}
+
+  - id: suffix-currency
+    tags: [eur, iso-date]
+    input: |
+      Vendor: Fjordline Translations
+      Invoice Number: FT-2026-07
+      Date: 2026-03-14
+      Amount due: 15.00 EUR
+    expected: {vendor: Fjordline Translations, invoice_number: FT-2026-07, date: "2026-03-14", total: 15.0, currency: EUR}
+
+  - id: email-thousands
+    tags: [usd, email, thousands, iso-date]
+    input: |
+      From: Ironwood Legal LLP
+      Subject: Invoice for January retainer
+      Invoice Number: IWL-2026-001
+      Invoice date: 2026-02-01
+      Grand total: $7,250.00
+    expected: {vendor: Ironwood Legal LLP, invoice_number: IWL-2026-001, date: "2026-02-01", total: 7250.0, currency: USD}
+
+  - id: boundary-999
+    tags: [usd, iso-date]
+    input: |
+      Vendor: Quarry Hill Catering
+      Invoice Number: QHC-1999
+      Date: 2026-05-09
+      Total: $999.99
+    expected: {vendor: Quarry Hill Catering, invoice_number: QHC-1999, date: "2026-05-09", total: 999.99, currency: USD}
+
+  - id: grand-total-large
+    tags: [usd, iso-date, thousands]
+    input: |
+      Vendor: Sterling Fleet Services
+      Invoice Number: SFS-88-2026
+      Invoice date: 2026-04-20
+      Subtotal: $11,000.00
+      Tax: $1,040.00
+      Grand total: $12,040.00
+    expected: {vendor: Sterling Fleet Services, invoice_number: SFS-88-2026, date: "2026-04-20", total: 12040.0, currency: USD}
+
+  - id: jpy-symbol
+    tags: [jpy, iso-date, thousands]
+    input: |
+      Vendor: Hoshino Design Lab
+      Invoice Number: HDL-0612
+      Date: 2026-06-12
+      Total: ¥5400
+    expected: {vendor: Hoshino Design Lab, invoice_number: HDL-0612, date: "2026-06-12", total: 5400.0, currency: JPY}
+
+  - id: supplier-label
+    tags: [eur, iso-date]
+    input: |
+      Supplier: Verde Packaging SRL
+      Invoice # VP-2026-332
+      Invoice date: 2026-03-08
+      Total: €412.75
+    expected: {vendor: Verde Packaging SRL, invoice_number: VP-2026-332, date: "2026-03-08", total: 412.75, currency: EUR}
+
+  - id: billed-by-label
+    tags: [usd, iso-date]
+    input: |
+      Billed by: Lantern Analytics
+      Invoice Number: LA-5150
+      Issued on: 2026-01-15
+      Total: $640.00
+    expected: {vendor: Lantern Analytics, invoice_number: LA-5150, date: "2026-01-15", total: 640.0, currency: USD}
+
+  - id: abbrev-month-date
+    tags: [usd, long-date]
+    input: |
+      Vendor: Copperleaf Florists
+      Invoice Number: CLF-214
+      Date: Feb 14, 2026
+      Total: $186.00
+    expected: {vendor: Copperleaf Florists, invoice_number: CLF-214, date: "2026-02-14", total: 186.0, currency: USD}
