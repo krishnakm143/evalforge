@@ -19,6 +19,8 @@ $ echo $?
 1
 ```
 
+> **LLM providers:** set `GROQ_API_KEY` (free tier, `openai/gpt-oss-120b`, used first) or `ANTHROPIC_API_KEY` (Claude). `LLM_PROVIDER` picks one, `LLM_OFFLINE=1` forces offline. The Claude instructions below apply to either key.
+
 ## Why this matters
 
 Changing a prompt, swapping a model, or tweaking a retriever usually makes some answers better and quietly breaks others. Most teams find out from users. Unit tests don't help much here: outputs aren't deterministic strings, and "looks fine on five examples" isn't a release process.

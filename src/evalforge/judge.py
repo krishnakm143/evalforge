@@ -1,6 +1,6 @@
 """LLM-as-judge rubric scorer.
 
-With ``ANTHROPIC_API_KEY`` set, Claude grades each output against a rubric (1-5 scale) via
+With ``GROQ_API_KEY`` or ``ANTHROPIC_API_KEY`` set, the LLM grades each output against a rubric (1-5 scale) via
 structured output. Offline, a transparent heuristic grades the same way: rubric-criterion
 coverage blended with similarity to the reference answer, minus penalties for refusals or
 empty output. Both paths return the same ``JudgeVerdict`` so reports and gates are identical.
