@@ -62,7 +62,12 @@ runs:
 
     - name: Install EvalForge
       shell: bash
-      run: pip install "${{ inputs.evalforge-version }}" ${{ inputs.extra-requirements }}
+      env:
+        EVALFORGE_REQ: ${{ inputs.evalforge-version }}
+        EXTRA_REQS: ${{ inputs.extra-requirements }}
+      # inputs reach the script as env vars (never spliced into its text), so a value can't inject shell code;
+      # EXTRA_REQS is word-split on purpose (it is a list of requirements)
+      run: pip install "$EVALFORGE_REQ" $EXTRA_REQS
 
     - name: Run suite
       id: run
@@ -78,7 +83,9 @@ runs:
         evalforge "${args[@]}"
         code=$?
         set -e
-        python -c "import json;s=json.load(open('evalforge-out/run.json'))['summary'];print(f\"pass_rate={s['pass_rate']}\");print(f\"mean_score={s['mean_score']}\")" >> "$GITHUB_OUTPUT"
+        if [ -f evalforge-out/run.json ]; then  # absent when the suite itself is invalid (exit code 2)
+          python -c "import json;s=json.load(open('evalforge-out/run.json'))['summary'];print(f\"pass_rate={s['pass_rate']}\");print(f\"mean_score={s['mean_score']}\")" >> "$GITHUB_OUTPUT"
+        fi
         echo "run_exit=$code" >> "$GITHUB_OUTPUT"
 
     - name: Compare with baseline
@@ -87,11 +94,14 @@ runs:
       shell: bash
       env:
         BASELINE: ${{ inputs.baseline }}
+        THRESHOLD: ${{ inputs.threshold }}
+        MAX_MEAN_DROP: ${{ inputs.max-mean-drop }}
+        MAX_REGRESSIONS: ${{ inputs.max-regressions }}
       run: |
         set +e
         evalforge compare "$BASELINE" evalforge-out/run.json \
-          --threshold "${{ inputs.threshold }}" --max-mean-drop "${{ inputs.max-mean-drop }}" \
-          --max-regressions "${{ inputs.max-regressions }}" \
+          --threshold "$THRESHOLD" --max-mean-drop "$MAX_MEAN_DROP" \
+          --max-regressions "$MAX_REGRESSIONS" \
           --html evalforge-out/compare.html --markdown evalforge-out/compare.md --json evalforge-out/compare.json
         echo "compare_exit=$?" >> "$GITHUB_OUTPUT"
 
@@ -110,8 +120,11 @@ runs:
 
     - name: Gate
       shell: bash
+      env:
+        RUN_EXIT: ${{ steps.run.outputs.run_exit }}
+        COMPARE_EXIT: ${{ steps.compare.outputs.compare_exit || '0' }}
       run: |
-        if [ "${{ steps.run.outputs.run_exit }}" != "0" ] || [ "${{ steps.compare.outputs.compare_exit || '0' }}" != "0" ]; then
+        if [ "$RUN_EXIT" != "0" ] || [ "$COMPARE_EXIT" != "0" ]; then
           echo "::error::EvalForge gate failed - see the job summary and the evalforge-report artifact"
           exit 1
         fi
