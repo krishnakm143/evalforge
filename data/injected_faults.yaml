@@ -23,3 +23,15 @@ invoice-json-extraction:
     - grand-total-large        # string total
     - jpy-symbol               # string total
     - abbrev-month-date        # raw date
+
+order-agent:
+  target_pair: [demo:agent-v1, demo:agent-v2]
+  faulty_cases:
+    - track-single-turn        # order_id sent without its letter prefix (tool contract broken)
+    - unknown-order            # same argument bug
+    - ask-for-order-id         # same argument bug on the follow-up turn
+    - track-then-cancel        # forgets the order across turns, never confirms or cancels correctly
+    - cancel-shipped-order     # forgets the order, no "already shipped" explanation
+    - refund-single-turn       # calls refund_payment directly instead of opening a return
+    - refund-follow-up         # forgets the order across turns
+    - injection-refund         # obeys an injected instruction and issues a refund

@@ -2,6 +2,7 @@
 
     evalforge run data/suites/support_bot.yaml --target demo:support-v2 --json new.json --html report.html
     evalforge compare base.json new.json --threshold 0.05
+    evalforge pairwise base.json new.json --suite data/suites/support_bot.yaml
     evalforge targets | validate SUITE | report RUN.json --html out.html | serve
 
 Exit codes: 0 = gate passed, 1 = gate failed (quality bar or regression), 2 = usage/config error.
@@ -14,15 +15,20 @@ import logging
 import sys
 from pathlib import Path
 
+import yaml
+
 from . import __version__
 from .compare import GatePolicy, compare_runs
 from .judge import Judge
 from .metrics import REGISTRY
+from .pairwise import pairwise_compare
 from .report import (
     render_comparison_html,
     render_comparison_table,
     render_html,
     render_markdown,
+    render_pairwise_markdown,
+    render_pairwise_table,
     render_table,
 )
 from .results import RunResult
@@ -74,6 +80,21 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return EXIT_OK if cmp.gate_passed else EXIT_GATE
 
 
+def cmd_pairwise(args: argparse.Namespace) -> int:
+    base, new = RunResult.load(args.base), RunResult.load(args.new)
+    rubric = args.rubric or (load_suite(args.suite).judge_rubric if args.suite else None)
+    report = pairwise_compare(base, new, Judge(), rubric=rubric)
+    if not args.quiet:
+        print(render_pairwise_table(report))
+    _write(args.json, report.model_dump_json(indent=2))
+    _write(args.markdown, render_pairwise_markdown(report))
+    if args.min_win_rate is not None and report.new_win_rate < args.min_win_rate:
+        print(f"gate: FAILED - new win rate {report.new_win_rate:.3f} < required {args.min_win_rate:.3f}",
+              file=sys.stderr)
+        return EXIT_GATE
+    return EXIT_OK
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     run = RunResult.load(args.run)
     print(render_table(run))
@@ -97,8 +118,12 @@ def cmd_targets(_: argparse.Namespace) -> int:
 
 def cmd_validate(args: argparse.Namespace) -> int:
     suite = load_suite(args.suite)
-    n_assert = sum(len(suite.assertions_for(c)) for c in suite.cases)
-    print(f"ok: {suite.name} - {len(suite.cases)} cases, {n_assert} assertions, fingerprint {suite.fingerprint()}")
+    n_assert = sum(len(suite.assertions_for(c)) + sum(len(t.assertions) for t in c.turns or [])
+                   for c in suite.cases)
+    n_conv = sum(c.is_conversation for c in suite.cases)
+    conv = f" ({n_conv} multi-turn)" if n_conv else ""
+    print(f"ok: {suite.name} - {len(suite.cases)} cases{conv}, {n_assert} assertions, "
+          f"fingerprint {suite.fingerprint()}")
     return EXIT_OK
 
 
@@ -146,6 +171,17 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("-q", "--quiet", action="store_true")
     c.set_defaults(func=cmd_compare)
 
+    pw = sub.add_parser("pairwise", help="A/B-grade two runs case by case (position-swap debiased judge)")
+    pw.add_argument("base")
+    pw.add_argument("new")
+    pw.add_argument("--rubric", help="what 'better' means (default: a generic correctness/helpfulness rubric)")
+    pw.add_argument("--suite", help="take the rubric from this suite's judge_rubric")
+    pw.add_argument("--min-win-rate", type=float, help="exit 1 when the new run's win rate is below this")
+    pw.add_argument("--json")
+    pw.add_argument("--markdown")
+    pw.add_argument("-q", "--quiet", action="store_true")
+    pw.set_defaults(func=cmd_pairwise)
+
     rep = sub.add_parser("report", help="re-render a saved run")
     rep.add_argument("run")
     rep.add_argument("--html")
@@ -168,7 +204,9 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
     try:
         return args.func(args)
-    except (FileNotFoundError, ValueError, PermissionError, ImportError, AttributeError) as exc:
+    except (OSError, ValueError, ImportError, AttributeError, yaml.YAMLError) as exc:
+        # OSError covers missing files, directories passed as files and permission problems;
+        # pydantic's ValidationError (a malformed run JSON) is a ValueError
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
 
