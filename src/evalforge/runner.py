@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import time
 import uuid
@@ -19,6 +20,8 @@ from .results import CaseResult, GateResult, RunResult, RunSummary, TurnResult, 
 from .suite import Case, GateConfig, Suite
 from .targets import Target, TargetResponse, coerce_response, resolve_target
 from .textmetrics import json_safe, to_text
+
+log = logging.getLogger(__name__)
 
 
 class _TurnError(Exception):
@@ -178,7 +181,10 @@ async def run_suite(
         if resp.latency_ms is None:
             resp.latency_ms = (time.perf_counter() - start) * 1000
         if cache:
-            cache.put(key, resp)
+            try:
+                cache.put(key, resp)
+            except (OSError, TypeError, ValueError) as exc:  # a full disk or odd output must not fail the case
+                log.warning("response cache write failed: %s", exc)
         return resp, False
 
     def failed(case: Case, msg: str, latency_ms: float, partial: list[TurnResult] | None = None) -> CaseResult:
@@ -190,9 +196,9 @@ async def run_suite(
         return "timeout" if isinstance(exc, TimeoutError) else f"{type(exc).__name__}: {str(exc)[:500]}"
 
     async def one(case: Case) -> CaseResult:
-        start = time.perf_counter()
         turns: list[_Turn] = []
         async with sem:
+            start = time.perf_counter()  # after the semaphore: queueing time is not the target's latency
             try:
                 if case.turns is None:
                     resp, cached = await call(case.input, case)
