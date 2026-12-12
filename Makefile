@@ -25,6 +25,7 @@ demo:
 baseline:
 	evalforge run data/suites/support_bot.yaml --no-cache -q --json data/baselines/support_bot.json
 	evalforge run data/suites/json_extraction.yaml --no-cache -q --json data/baselines/json_extraction.json
+	evalforge run data/suites/order_agent.yaml --no-cache -q --json data/baselines/order_agent.json
 
 docker:
 	docker build -t evalforge .

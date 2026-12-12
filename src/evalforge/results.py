@@ -12,6 +12,21 @@ from .metrics import AssertionResult
 from .stats import bootstrap_ci, percentile
 
 
+class TurnResult(BaseModel):
+    """One turn of a multi-turn case: the user message, the target's reply and that turn's checks."""
+
+    index: int
+    user: str
+    expected: Any = None
+    output: Any = None
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    latency_ms: float = 0.0
+    cost_usd: float = 0.0
+    cached: bool = False
+    passed: bool = True
+    assertions: list[AssertionResult] = Field(default_factory=list)
+
+
 class CaseResult(BaseModel):
     case_id: str
     tags: list[str] = Field(default_factory=list)
@@ -27,6 +42,8 @@ class CaseResult(BaseModel):
     score: float = 0.0
     passed: bool = False
     assertions: list[AssertionResult] = Field(default_factory=list)
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    turns: list[TurnResult] = Field(default_factory=list)
 
 
 class SliceStats(BaseModel):

@@ -8,7 +8,8 @@ Target specs (strings, so they fit in YAML, CLI flags and API payloads):
 * ``http://...`` / ``https://...`` - a JSON HTTP endpoint
 
 A callable receives ``(input, case)`` (or just ``input``) and returns a string, a dict, or a
-``TargetResponse`` when it wants to report latency, token usage or cost itself.
+``TargetResponse`` when it wants to report latency, token usage, cost or tool calls itself. For a
+multi-turn case, ``input`` is the conversation so far: a list of ``{"role", "content"}`` messages.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import asyncio
 import importlib
 import importlib.util
 import inspect
+import json
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -35,14 +37,50 @@ class TargetResponse:
     output_tokens: int | None = None
     cost_usd: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.tool_calls = normalize_tool_calls(self.tool_calls)
+
+
+_RESPONSE_KEYS = {"output", "latency_ms", "input_tokens", "output_tokens", "cost_usd", "metadata", "tool_calls"}
+
+
+def _parse_args(raw: Any) -> Any:
+    if isinstance(raw, str):  # OpenAI sends arguments as a JSON string; models sometimes emit broken JSON
+        try:
+            return json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            return raw
+    return {} if raw is None else raw
+
+
+def normalize_tool_calls(raw: Any) -> list[dict[str, Any]]:
+    """Accept ``{"name", "arguments"}``, OpenAI ``{"function": {"name", "arguments": "<json>"}}`` and
+    Anthropic ``{"type": "tool_use", "name", "input"}`` shapes; return ``[{"name", "arguments"}]``."""
+    if raw is None:
+        return []
+    if isinstance(raw, dict):
+        raw = [raw]
+    if not isinstance(raw, list | tuple):
+        raise ValueError(f"tool_calls must be a list, got {type(raw).__name__}")
+    calls = []
+    for i, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise ValueError(f"tool_calls[{i}] must be a mapping, got {type(item).__name__}")
+        fn = item.get("function") if isinstance(item.get("function"), dict) else item
+        name = fn.get("name")
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"tool_calls[{i}] has no tool name")
+        args = next((fn[k] for k in ("arguments", "args", "input") if k in fn), None)
+        calls.append({"name": name, "arguments": _parse_args(args)})
+    return calls
 
 
 def coerce_response(value: Any) -> TargetResponse:
     if isinstance(value, TargetResponse):
         return value
-    if isinstance(value, dict) and "output" in value and set(value) <= {
-        "output", "latency_ms", "input_tokens", "output_tokens", "cost_usd", "metadata",
-    }:
+    if isinstance(value, dict) and "output" in value and set(value) <= _RESPONSE_KEYS:
         return TargetResponse(**value)
     return TargetResponse(output=value)
 
@@ -91,13 +129,22 @@ class HTTPTarget:
             body = resp.json()
         if not isinstance(body, dict) or self.output_field not in body:
             raise ValueError(f"HTTP target response missing field {self.output_field!r}")
-        usage = body.get("usage") or {}
+        usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
         return TargetResponse(
             output=body[self.output_field],
-            input_tokens=usage.get("input_tokens"),
-            output_tokens=usage.get("output_tokens"),
-            cost_usd=body.get("cost_usd"),
+            input_tokens=_int_or_none(usage.get("input_tokens")),
+            output_tokens=_int_or_none(usage.get("output_tokens")),
+            cost_usd=_float_or_none(body.get("cost_usd")),
+            tool_calls=body.get("tool_calls") or [],
         )
+
+
+def _int_or_none(v: Any) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+
+def _float_or_none(v: Any) -> float | None:
+    return float(v) if isinstance(v, int | float) and not isinstance(v, bool) and v >= 0 else None
 
 
 def _env_headers() -> dict[str, str]:

@@ -23,7 +23,7 @@ def client(tmp_path, monkeypatch):
 def test_health_and_suites(client):
     assert client.get("/health").json()["status"] == "ok"
     names = {s["name"] for s in client.get("/suites").json()}
-    assert names == {"support-bot-qa", "invoice-json-extraction"}
+    assert names == {"support-bot-qa", "invoice-json-extraction", "order-agent"}
 
 
 def test_run_lifecycle_report_and_compare(client):

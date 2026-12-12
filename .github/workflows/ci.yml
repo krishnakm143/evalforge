@@ -4,9 +4,14 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      LLM_OFFLINE: "1"   # CI never calls a paid API; the judge uses the offline heuristic
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
@@ -18,11 +23,23 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check src tests
       - run: pytest -q
+      - name: Dogfood - suites validate
+        run: for s in data/suites/*.yaml; do evalforge validate "$s"; done
       - name: Dogfood - extraction suite gate
         run: evalforge run data/suites/json_extraction.yaml --no-cache --markdown "$GITHUB_STEP_SUMMARY"
-      - name: Dogfood - regression demo must be caught
+      - name: Dogfood - multi-turn agent suite gate
+        run: evalforge run data/suites/order_agent.yaml --no-cache -q --markdown "$GITHUB_STEP_SUMMARY"
+      - name: Dogfood - regressions must be caught
         run: |
           evalforge run data/suites/support_bot.yaml -t demo:support-v2 --no-cache -q --json v2.json || true
           if evalforge compare data/baselines/support_bot.json v2.json -q; then
             echo "expected the v2 regression to fail the gate"; exit 1
           fi
+          evalforge run data/suites/order_agent.yaml -t demo:agent-v2 --no-cache -q --json agent_v2.json || true
+          if evalforge compare data/baselines/order_agent.json agent_v2.json -q; then
+            echo "expected the agent-v2 regression to fail the gate"; exit 1
+          fi
+          evalforge pairwise data/baselines/support_bot.json v2.json --suite data/suites/support_bot.yaml \
+            --markdown "$GITHUB_STEP_SUMMARY" -q
+      - name: Eval smoke - measure EvalForge itself
+        run: python -m evalforge.evaluate --json evaluate.json

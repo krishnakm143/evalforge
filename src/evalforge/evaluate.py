@@ -6,25 +6,60 @@
 2. Regression detector: precision / recall of flagged cases against injected-fault ground truth.
 3. Judge calibration: agreement of the judge (Claude, or the offline heuristic) with human labels.
 4. Runner throughput: wall-clock speed-up of concurrency=8 over sequential execution, and cache hits.
+5. Pairwise A/B grading (support v1 vs v2), plus a simulated position-biased judge to show what the
+   position swap removes: its single-order win rate depends on which answer is shown first.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+import re
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 import yaml
 from sklearn.metrics import cohen_kappa_score
 
 from .compare import compare_runs
-from .judge import Judge
+from .judge import Judge, PairwiseChoice, _heuristic_score
+from .pairwise import DEFAULT_PAIRWISE_RUBRIC, pairwise_compare
 from .runner import ResponseCache, run_suite
 from .suite import load_suite
+from .textmetrics import to_text
 
-SUITES = {"support-bot-qa": "support_bot.yaml", "invoice-json-extraction": "json_extraction.yaml"}
+SUITES = {"support-bot-qa": "support_bot.yaml", "invoice-json-extraction": "json_extraction.yaml",
+          "order-agent": "order_agent.yaml"}
+
+
+class PositionBiasedClient:
+    """Simulated judge with a first-position bias, for measuring the swap, never for real grading.
+
+    It grades with the offline heuristic but, on close calls (score gap below ``margin``), picks whichever
+    response is shown first, which is the documented failure mode of LLM pairwise judges.
+    """
+
+    mode = "simulated-position-biased"
+
+    def __init__(self, margin: float = 0.25):
+        self.margin = margin
+
+    @staticmethod
+    def _field(prompt: str, tag: str) -> str:
+        m = re.search(rf"<{tag}>\n(.*?)\n</{tag}>", prompt, re.S)
+        return m.group(1) if m else ""
+
+    def structured(self, system: str, prompt: str, schema: type, fallback: Any, effort: str = "medium") -> Any:
+        if schema is not PairwiseChoice:
+            return fallback()
+        ref = self._field(prompt, "reference")
+        sa, _ = _heuristic_score(self._field(prompt, "response_a"), "", ref)
+        sb, _ = _heuristic_score(self._field(prompt, "response_b"), "", ref)
+        if abs(sa - sb) < self.margin:
+            return PairwiseChoice(winner="A", reasoning="first answer preferred (simulated position bias)")
+        return PairwiseChoice(winner="A" if sa > sb else "B", reasoning="clear gap")
 
 
 def _prf(flagged: set[str], truth: set[str]) -> dict[str, float]:
@@ -91,6 +126,33 @@ async def evaluate(data_dir: Path) -> dict:
         t0 = time.perf_counter()
         warm = await run_suite(suite, "demo:support-v1", cache=cache, judge=judge)
         warm_s = time.perf_counter() - t0
+    # pairwise A/B: support v2 (new) vs v1 (base)
+    suite = load_suite(data_dir / "suites" / "support_bot.yaml")
+    base = await run_suite(suite, "demo:support-v1", judge=judge)
+    new = await run_suite(suite, "demo:support-v2", judge=judge)
+    rep = pairwise_compare(base, new, judge, suite.judge_rubric)
+    biased = Judge(client=PositionBiasedClient())  # type: ignore[arg-type]
+    pairs = [(b, n) for b, n in zip(base.cases, new.cases, strict=True)]
+
+    def single_order(new_first: bool) -> float:
+        pts = []
+        for b, n in pairs:
+            a_text, b_text = (n.output, b.output) if new_first else (b.output, n.output)
+            choice = biased._one_order(n.input, to_text(a_text), to_text(b_text),
+                                       suite.judge_rubric or DEFAULT_PAIRWISE_RUBRIC, to_text(n.expected))
+            new_won = choice.winner == ("A" if new_first else "B")
+            pts.append(1.0 if new_won else 0.5 if choice.winner == "tie" else 0.0)
+        return sum(pts) / len(pts)
+
+    rep_b = pairwise_compare(base, new, biased, suite.judge_rubric)
+    out["pairwise"] = {
+        "suite": suite.name, "n": rep.n, "new_win_rate": rep.new_win_rate, "ci": [rep.ci_low, rep.ci_high],
+        "new_wins": rep.new_wins, "base_wins": rep.base_wins, "ties": rep.ties,
+        "position_consistency": rep.position_consistency,
+        "biased_new_shown_first": round(single_order(True), 3), "biased_new_shown_second": round(single_order(False), 3),
+        "biased_debiased_win_rate": rep_b.new_win_rate, "biased_position_consistency": rep_b.position_consistency,
+    }
+
     out["runner"] = {"sequential_s": round(timings[1], 3), "concurrent8_s": round(timings[8], 3),
                      "speedup": round(timings[1] / timings[8], 2), "warm_cache_s": round(warm_s, 3),
                      "warm_cache_hits": warm.summary.cache_hits}
@@ -119,6 +181,13 @@ def main(argv: list[str] | None = None) -> None:
     j = res["judge_calibration"]
     print(f"\njudge vs human labels (n={j['n']}): accuracy {j['accuracy']:.3f}  kappa {j['cohen_kappa']:.3f}  "
           f"false-pass {j['false_pass']}  false-fail {j['false_fail']}")
+    p = res["pairwise"]
+    print(f"\npairwise ({p['suite']}, v2 vs v1, n={p['n']}): v2 win rate {p['new_win_rate']:.3f} "
+          f"[{p['ci'][0]:.3f}-{p['ci'][1]:.3f}]  wins {p['new_wins']} / losses {p['base_wins']} / ties {p['ties']}  "
+          f"position consistency {p['position_consistency']:.1%}")
+    print(f"  simulated position-biased judge: v2 win rate {p['biased_new_shown_first']:.3f} when shown first, "
+          f"{p['biased_new_shown_second']:.3f} when shown second; swap-debiased {p['biased_debiased_win_rate']:.3f} "
+          f"(consistency {p['biased_position_consistency']:.1%})")
     r = res["runner"]
     print(f"\nrunner: sequential {r['sequential_s']:.2f}s  concurrency=8 {r['concurrent8_s']:.2f}s  "
           f"speed-up {r['speedup']:.1f}x  warm cache {r['warm_cache_s']:.2f}s ({r['warm_cache_hits']} hits)")

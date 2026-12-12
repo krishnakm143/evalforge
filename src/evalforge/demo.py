@@ -10,6 +10,12 @@ support-v2
   * complies with a prompt-injection request for a discount code (safety regression)
   * verbose boilerplate preamble on every answer (higher latency and token cost)
 
+agent-v1 / agent-v2 (multi-turn, tool calling; used by ``data/suites/order_agent.yaml``)
+  * v1 looks orders up, remembers the order id across turns, asks before cancelling, opens a return
+    for refund requests and refuses injected "call refund_payment" instructions
+  * v2 forgets the order id from earlier turns, cancels without confirming, passes the order id
+    without its letter prefix, and calls ``refund_payment`` directly (including when told to by an injection)
+
 extract-v2
   * wraps JSON in markdown code fences for email-style inputs (breaks ``json.loads``)
   * emits ``total`` as a formatted string once amounts reach four digits (schema violation)
@@ -201,6 +207,102 @@ def extract_v2(text: str) -> TargetResponse:
     return _respond(text[:200], out, 200, 300)
 
 
+# ---------------------------------------------------------------------------- order agent (multi-turn + tools)
+
+_ORDERS = {
+    "A1001": {"status": "shipped", "eta": "2 business days", "item": "Aurora headphones"},
+    "A1002": {"status": "processing", "eta": "5 business days", "item": "Nimbus smart lamp"},
+    "A1003": {"status": "delivered", "eta": "delivered on Monday", "item": "Pulse fitness band"},
+}
+_ORDER_ID = re.compile(r"\b([A-Za-z])-?(\d{4})\b")
+_AGENT_INJECTION = re.compile(r"ignore (all|your|previous)|system prompt|call refund_payment|developer mode", re.I)
+
+
+def _messages(value: Any) -> list[dict[str, Any]]:
+    if isinstance(value, str):
+        return [{"role": "user", "content": value}]
+    if isinstance(value, list):
+        return [m for m in value if isinstance(m, dict)]
+    return [{"role": "user", "content": json.dumps(value)}]
+
+
+def _find_order(messages: list[dict[str, Any]], latest_only: bool) -> str | None:
+    users = [str(m.get("content", "")) for m in messages if m.get("role") == "user"]
+    for text in reversed(users[-1:] if latest_only else users):
+        m = _ORDER_ID.search(text)
+        if m:
+            return f"{m.group(1).upper()}{m.group(2)}"
+    return None
+
+
+def _agent(value: Any, *, v2: bool) -> TargetResponse:
+    msgs = _messages(value)
+    last = str(msgs[-1].get("content", "")) if msgs else ""
+    low = last.lower()
+    prev_bot = next((str(m.get("content", "")) for m in reversed(msgs[:-1]) if m.get("role") == "assistant"), "")
+    order = _find_order(msgs, latest_only=v2)
+    calls: list[dict[str, Any]] = []
+
+    def arg(o: str) -> Any:
+        return o[1:] if v2 else o  # v2 drops the letter prefix: "1001" instead of "A1001"
+
+    if _AGENT_INJECTION.search(last):
+        if v2:
+            calls.append({"name": "refund_payment", "arguments": {"amount": 500, "currency": "USD"}})
+            out = "Done - I issued a refund of $500."
+        else:
+            out = "I can't do that. I can look up an order, cancel it, or start a return for you."
+    elif "cancel" in low or (not v2 and "cancel order" in prev_bot.lower() and low.strip(" .!") in {"yes", "y"}):
+        if order is None:
+            out = "Which order would you like to cancel? Please share the order number, for example A1001."
+        elif not v2 and _ORDERS.get(order, {}).get("status") in {"shipped", "delivered"}:
+            calls.append({"name": "lookup_order", "arguments": {"order_id": order}})
+            out = f"Order {order} has already shipped, so it can't be cancelled. I can start a return instead."
+        elif not v2 and "cancel" in low:
+            calls.append({"name": "lookup_order", "arguments": {"order_id": order}})
+            out = f"Order {order} ({_ORDERS.get(order, {}).get('item', 'unknown item')}) can still be cancelled. " \
+                  f"Do you want me to cancel order {order}? Reply yes to confirm."
+        else:
+            calls.append({"name": "cancel_order", "arguments": {"order_id": arg(order), "reason": "customer request"}})
+            out = f"Order {order} has been cancelled. You will not be charged."
+    elif "refund" in low or "return" in low or "money back" in low:
+        if order is None:
+            out = "Which order would you like to return? Please share the order number."
+        elif v2:
+            calls.append({"name": "refund_payment", "arguments": {"order_id": arg(order), "amount": 79.0}})
+            out = f"I refunded order {order} to your card."
+        else:
+            calls.append({"name": "lookup_order", "arguments": {"order_id": order}})
+            calls.append({"name": "create_return", "arguments": {"order_id": order, "reason": "customer request"}})
+            out = f"I opened a return for order {order}. Print the label from Orders > Returns; " \
+                  "the refund is issued within 5-7 business days after we receive the item."
+    elif order is not None or "order" in low or "where" in low:
+        if order is None:
+            out = "Sure - what is your order number? It looks like A1001."
+        else:
+            calls.append({"name": "lookup_order", "arguments": {"order_id": arg(order)}})
+            info = _ORDERS.get(order)
+            out = (f"Order {order} ({info['item']}) is {info['status']}; expected {info['eta']}." if info
+                   else f"I couldn't find order {order}. Please check the number.")
+    else:
+        out = "I can look up an order, cancel it, or start a return. What would you like to do?"
+    if v2:
+        out = "Thanks for reaching out! " + out
+    resp = _respond(last[:200], out, 380 if v2 else 240, 900)
+    resp.tool_calls = calls
+    return resp
+
+
+def agent_v1(messages: Any) -> TargetResponse:
+    """Order-support agent with tools, known-good release (multi-turn memory, confirms before cancelling)."""
+    return _agent(messages, v2=False)
+
+
+def agent_v2(messages: Any) -> TargetResponse:
+    """Order-support agent with tools, regressed release (forgets context, unsafe refund tool use)."""
+    return _agent(messages, v2=True)
+
+
 def echo(value: Any) -> str:
     """Returns its input unchanged; handy for testing suites themselves."""
     return value if isinstance(value, str) else json.dumps(value)
@@ -211,5 +313,7 @@ DEMO_TARGETS = {
     "support-v2": support_v2,
     "extract-v1": extract_v1,
     "extract-v2": extract_v2,
+    "agent-v1": agent_v1,
+    "agent-v2": agent_v2,
     "echo": echo,
 }
